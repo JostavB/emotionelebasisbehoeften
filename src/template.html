@@ -406,6 +406,33 @@ textarea.lz-veld{resize:vertical;min-height:120px}
 .lz-m{margin:0;font-size:14px;line-height:1.5;color:var(--c-accent);min-height:1.5em}
 @media (max-width:560px){.lz-velden{grid-template-columns:minmax(0,1fr)}.lz-form{padding:32px 20px 24px}}
 </style>
+<style>
+/* ============ ANIMATIES ============
+   Hero: logo, zin en knoppen verschijnen na elkaar; het aquarel beweegt heel langzaam.
+   Scrollen: blokken schuiven zacht omhoog (class rv, gezet door het script onderaan).
+   Het fundament: de kop komt regel voor regel, de tekst wordt daarna zichtbaar zonder te bewegen.
+   Alles staat uit in de editor en voor bezoekers die beweging hebben uitgezet. */
+@keyframes eb-in-logo{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes eb-in-op{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes eb-drijf{from{transform:scale(1)}to{transform:scale(1.1) translate(-1.5%,-1.5%)}}
+@media (prefers-reduced-motion: no-preference){
+ html:not([data-admin]) .eb-hero::before{content:"";position:absolute;inset:0;background:inherit;animation:eb-drijf 36s ease-in-out infinite alternate;will-change:transform;pointer-events:none}
+ html:not([data-admin]) .eb-hero .eb-logo{animation:eb-in-logo .9s cubic-bezier(.2,.7,.2,1) both}
+ html:not([data-admin]) .eb-hero>.eb-sub{animation:eb-in-op .7s ease .45s both}
+ html:not([data-admin]) .eb-hero>.eb-hero-knoppen{animation:eb-in-op .7s ease .8s both}
+}
+html.eb-anim .rv{opacity:0;transform:translateY(16px)}
+html.eb-anim .rv.rv-x{transform:translateX(26px)}
+html.eb-anim .rv.rv-f{transform:none}
+html.eb-anim .rv.is-in{opacity:1;transform:none;transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1);transition-delay:var(--rd,0s)}
+html.eb-anim .rv.rv-nu{opacity:1;transform:none;transition:none}
+.rl{display:block;overflow:hidden;padding:.1em 0 .16em;margin:-.1em 0 -.16em}
+.rl-i{display:block;transform:translateY(118%);transition:transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--rd,0s)}
+.rl-in .rl-i{transform:none}
+.zp-side{position:relative}
+.zp-geest{position:absolute;margin:0;pointer-events:none;display:flex;flex-direction:column;gap:14px}
+@media print{html.eb-anim .rv{opacity:1!important;transform:none!important}}
+</style>
 </head>
 <body>
 <div class="eb" style="font-family: var(--font-tekst); color: var(--c-donker); background: var(--c-salie); width: 100%">
@@ -438,7 +465,7 @@ textarea.lz-veld{resize:vertical;min-height:120px}
 
 <img class="eb-logo" data-img="logo" src="/logo-badge.webp?v=4" alt="Logo Centrum voor Emotionele Basisbehoeften: een boom in een ovaal kader, met daaronder CEBB">
 <p data-k="hero-1" class="eb-serif eb-sub" style="position: relative; margin: 0; color: var(--c-creme); text-shadow: 0 1px 3px color-mix(in srgb, var(--c-donker) 75%, transparent), 0 0 14px color-mix(in srgb, var(--c-donker) 55%, transparent); text-align: center; line-height: 1.3">Ontdek de emotionele basisbehoeften van een kind</p>
-<div style="position: relative; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center">
+<div class="eb-hero-knoppen" style="position: relative; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center">
 <a data-k="hero-2" href="#behoeften" class="eb-btn eb-btn-hero eb-btn-groen" style="color: var(--c-creme)">Ontdek de zeven</a>
 <a data-k="hero-3" href="#agenda" class="eb-btn eb-btn-hero eb-btn-agenda" style="color: var(--c-creme)">Agenda</a>
 </div>
@@ -787,8 +814,20 @@ function plaats(){
     side.hidden=false; items.forEach(function(x,k){x.removeAttribute('aria-expanded'); x.classList.toggle('is-on',k===sel);});
   }
 }
+/* Laptop: de oude uitleg vervaagt terwijl de nieuwe zacht verschijnt */
+function wissel(i){
+  var oud=details[sel];
+  if(i===sel || rustig.matches || document.documentElement.hasAttribute('data-admin') || !oud || !oud.animate){ select(i); return; }
+  var geest=oud.cloneNode(true);
+  geest.className='zp-detail zp-geest'; geest.setAttribute('aria-hidden','true'); geest.removeAttribute('data-detail'); geest.removeAttribute('data-slug');
+  geest.style.left=oud.offsetLeft+'px'; geest.style.top=oud.offsetTop+'px'; geest.style.width=oud.offsetWidth+'px';
+  select(i);
+  side.appendChild(geest);
+  geest.animate([{opacity:1},{opacity:0}],{duration:220,easing:'ease-out',fill:'forwards'}).onfinish=function(){ geest.remove(); };
+  details[sel].animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'});
+}
 function klik(i){
-  if(!smal.matches){ select(i); return; }
+  if(!smal.matches){ wissel(i); return; }
   var b=items[i], voor=b.getBoundingClientRect().top;
   if(open && sel===i){
     if(rustig.matches){ open=false; plaats(); return; }
@@ -927,6 +966,82 @@ f.addEventListener('submit',function(e){
     })
     .catch(function(){m.textContent='Versturen lukt nu niet. Probeer het later opnieuw.';b.disabled=false;});
 });
+})();
+</script>
+<script>
+/* Blokken verschijnen zacht zodra ze in beeld komen. Niet in de editor, niet als beweging uit staat. */
+(function(){
+var doc=document.documentElement;
+if(doc.hasAttribute('data-admin')||!('IntersectionObserver' in window)||window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+var smal=window.matchMedia('(max-width: 900px)').matches;
+var lijst=[], kop=document.getElementById('kern-titel');
+function voeg(sel,cls){
+  Array.prototype.forEach.call(document.querySelectorAll(sel),function(el){
+    if(lijst.indexOf(el)>-1||el.hidden||el.offsetParent===null) return;
+    el.classList.add('rv'); if(cls) el.classList.add(cls); lijst.push(el);
+  });
+}
+/* Het fundament: kop regel voor regel, de rest wordt zichtbaar zonder te bewegen */
+voeg('#fundament .eb-label, #kern-titel, #fundament .eb-lead, #fundament .eb-lead + div, #fundament .eb-share','rv-f');
+/* De zeven: kop en uitleg, daarna de zeven regels een voor een */
+voeg('#behoeften .zp-head .eb-label, #behoeften .zp-head .eb-h2');
+if(!smal){
+  voeg('#zp-tris, .zp-side .zv-src');
+  /* alle zeven uitlegblokken doen mee, zodat ook een via een link gekozen behoefte zacht verschijnt */
+  Array.prototype.forEach.call(document.querySelectorAll('.zp-side .zp-detail'),function(el){ el.classList.add('rv'); lijst.push(el); });
+}
+voeg('.zp-row .zp-a', smal?'':'rv-x');
+/* Overige blokken */
+voeg('#aanbod-titel, #aanbod .eb-aanbod-kol, #aanbod .eb-tri7-rij');
+voeg('#agenda .eb-label, #agenda .eb-h2, #agenda [data-agenda]');
+voeg('#over .eb-photo, #over .eb-grid2 .eb-label, #over .eb-grid2 .eb-h2, #over .eb-grid2 .eb-lead, #over .eb-over-acties');
+voeg('#contact .eb-foot-kaart > .eb-label, #contact .eb-foot-kaart > .eb-h2, #contact .eb-foot-tekst, #contact .eb-aanmeld');
+if(!lijst.length) return;
+lijst.sort(function(a,b){return a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1;});
+doc.classList.add('eb-anim');
+
+function klaar(el){ el.classList.remove('rv','rv-x','rv-f','rv-nu','is-in'); el.style.removeProperty('--rd'); }
+function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+/* Verdeel de kop in de regels zoals ze nu op het scherm staan; daarna gaat de gewone tekst weer terug */
+function regels(el,start){
+  if(el.children.length){ return 0; }
+  var tekst=el.textContent.replace(/\s+/g,' ').trim(); if(!tekst) return 0;
+  var origineel=el.innerHTML;
+  el.innerHTML=tekst.split(' ').map(function(w){return '<span>'+esc(w)+'</span>';}).join(' ');
+  var rijen=[], top=null;
+  Array.prototype.forEach.call(el.children,function(w){ if(top===null||Math.abs(w.offsetTop-top)>4){rijen.push([]);top=w.offsetTop;} rijen[rijen.length-1].push(w.textContent); });
+  el.setAttribute('aria-label',tekst);
+  el.innerHTML=rijen.map(function(r,i){return '<span class="rl" aria-hidden="true"><span class="rl-i" style="--rd:'+(start+i*0.14).toFixed(2)+'s">'+esc(r.join(' '))+'</span></span>';}).join('');
+  el.classList.add('rv-nu');
+  void el.offsetWidth;
+  el.classList.add('rl-in');
+  var duur=(start+rijen.length*0.14+0.8)*1000;
+  setTimeout(function(){ el.innerHTML=origineel; el.removeAttribute('aria-label'); el.classList.remove('rl-in'); klaar(el); },duur);
+  return rijen.length;
+}
+var io=new IntersectionObserver(function(entries){
+  var nu=entries.filter(function(e){return e.isIntersecting;}).map(function(e){return e.target;});
+  if(!nu.length) return;
+  nu.sort(function(a,b){return lijst.indexOf(a)-lijst.indexOf(b);});
+  var d=0, dz=0.1;
+  nu.forEach(function(el){
+    io.unobserve(el);
+    if(el.classList.contains('zp-detail')){
+      lijst.forEach(function(x){ if(x!==el&&x.classList.contains('zp-detail')){ io.unobserve(x); klaar(x); } });
+    }
+    if(el===kop){
+      var n=regels(el,d);
+      if(n){ d+=n*0.14+0.35; return; }
+    }
+    /* de zeven regels lopen in hun eigen tempo, los van de kop en de uitleg ernaast */
+    var zeven=el.classList.contains('zp-a'), w=zeven?dz:d;
+    el.style.setProperty('--rd',w.toFixed(2)+'s');
+    el.classList.add('is-in');
+    setTimeout(function(){ klaar(el); },(w+0.75)*1000);
+    if(zeven) dz+=0.09; else d+=0.12;
+  });
+},{threshold:0.12,rootMargin:'0px 0px -6% 0px'});
+lijst.forEach(function(el){ io.observe(el); });
 })();
 </script>
 </body>
