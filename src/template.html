@@ -1019,15 +1019,17 @@ function regels(el,start){
   setTimeout(function(){ el.innerHTML=origineel; el.removeAttribute('aria-label'); el.classList.remove('rl-in'); klaar(el); },duur);
   return rijen.length;
 }
-var io=new IntersectionObserver(function(entries){
-  var nu=entries.filter(function(e){return e.isIntersecting;}).map(function(e){return e.target;});
+var wacht=lijst.slice(), io;
+function toon(nu){
+  nu=nu.filter(function(el){return wacht.indexOf(el)>-1;});
   if(!nu.length) return;
   nu.sort(function(a,b){return lijst.indexOf(a)-lijst.indexOf(b);});
   var d=0, dz=0.1;
   nu.forEach(function(el){
-    io.unobserve(el);
+    var p=wacht.indexOf(el); if(p<0) return;
+    wacht.splice(p,1); io.unobserve(el);
     if(el.classList.contains('zp-detail')){
-      lijst.forEach(function(x){ if(x!==el&&x.classList.contains('zp-detail')){ io.unobserve(x); klaar(x); } });
+      wacht.slice().forEach(function(x){ if(x.classList.contains('zp-detail')){ wacht.splice(wacht.indexOf(x),1); io.unobserve(x); klaar(x); } });
     }
     if(el===kop){
       var n=regels(el,d);
@@ -1040,7 +1042,25 @@ var io=new IntersectionObserver(function(entries){
     setTimeout(function(){ klaar(el); },(w+0.75)*1000);
     if(zeven) dz+=0.09; else d+=0.12;
   });
+}
+io=new IntersectionObserver(function(entries){
+  toon(entries.filter(function(e){return e.isIntersecting;}).map(function(e){return e.target;}));
 },{threshold:0.12,rootMargin:'0px 0px -6% 0px'});
+/* Vangnet: mocht de waarnemer in een browser niet afgaan, dan verschijnt alles toch bij het scrollen */
+var laatst=0, tm=0;
+function vangnet(){
+  laatst=Date.now(); if(!wacht.length) return;
+  var h=window.innerHeight, nu=[];
+  wacht.slice().forEach(function(el){
+    if(el.hidden||el.offsetParent===null) return;
+    var r=el.getBoundingClientRect();
+    if(r.bottom<=0){ wacht.splice(wacht.indexOf(el),1); io.unobserve(el); klaar(el); }   /* al voorbij: gewoon tonen */
+    else if(r.top<h*0.9) nu.push(el);
+  });
+  toon(nu);
+}
+function opScroll(){ clearTimeout(tm); if(Date.now()-laatst>250) vangnet(); else tm=setTimeout(vangnet,150); }
+window.addEventListener('scroll',opScroll,{passive:true}); window.addEventListener('resize',opScroll);
 lijst.forEach(function(el){ io.observe(el); });
 })();
 </script>
