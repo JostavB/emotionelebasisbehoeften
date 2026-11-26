@@ -539,7 +539,7 @@ async function lezingAanvraag(request, env, url) {
   // Robotcontrole van Cloudflare Turnstile. Zonder geheim (TURNSTILE_SECRET) wordt deze stap overgeslagen.
   if (env.TURNSTILE_SECRET) {
     const token = String(body.token || '');
-    if (!token || token.length > 2048) throw new HttpError(400, 'De robotcontrole is niet gelukt. Probeer het nog eens.' + (codes ? ' (' + codes + ')' : ''));
+    if (!token || token.length > 2048) throw new HttpError(400, 'De robotcontrole is niet gelukt. Probeer het nog eens.');
     const form = new FormData();
     form.append('secret', env.TURNSTILE_SECRET);
     form.append('response', token);
